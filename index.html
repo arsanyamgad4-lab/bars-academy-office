@@ -489,9 +489,9 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
 
   function floorTexture() {
     var c = makeCanvas(512, 512), x = c.getContext('2d');
-    x.fillStyle = '#3a2d22'; x.fillRect(0, 0, 512, 512);
+    x.fillStyle = '#5a4530'; x.fillRect(0, 0, 512, 512);
     for (var i = 0; i < 8; i++) {
-      x.fillStyle = i % 2 ? '#3f3225' : '#372a20';
+      x.fillStyle = i % 2 ? '#634d36' : '#57432e';
       x.fillRect(0, i * 64, 512, 62);
       x.strokeStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.moveTo(0, i * 64 + 63); x.lineTo(512, i * 64 + 63); x.stroke();
       for (var j = 0; j < 3; j++) {
@@ -501,6 +501,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     }
     var t = new T.CanvasTexture(c);
     t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(7, 5);
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     return t;
   }
 
@@ -516,6 +517,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     x.fillText(text, 256, 66);
     var t = new T.CanvasTexture(c);
     t.anisotropy = 4;
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     var m = new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
     var s = new T.Sprite(m);
     s.scale.set(w || 4.2, h || 1.05, 1);
@@ -563,22 +565,23 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     x.fillText(nm, 128, 268);
     var t = new T.CanvasTexture(c);
     t.anisotropy = 4;
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     var m = new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
     var s = new T.Sprite(m);
-    s.scale.set(1.55, 1.94, 1);
+    s.scale.set(1.75, 2.19, 1);
     return s;
   }
 
   function desk(x, z, rot) {
     var g = new T.Group();
-    var top = new T.Mesh(new T.BoxGeometry(2.2, 0.1, 1.1), new T.MeshLambertMaterial({ color: 0x6b4f33 }));
+    var top = new T.Mesh(new T.BoxGeometry(2.2, 0.1, 1.1), new T.MeshLambertMaterial({ color: 0x9a7350 }));
     top.position.y = 0.74; g.add(top);
-    var base = new T.Mesh(new T.BoxGeometry(0.18, 0.72, 0.9), new T.MeshLambertMaterial({ color: 0x4a3826 }));
+    var base = new T.Mesh(new T.BoxGeometry(0.18, 0.72, 0.9), new T.MeshLambertMaterial({ color: 0x6d5338 }));
     base.position.set(-0.8, 0.36, 0); g.add(base);
     var base2 = base.clone(); base2.position.x = 0.8; g.add(base2);
     var screen = new T.Mesh(new T.BoxGeometry(0.85, 0.55, 0.05), new T.MeshLambertMaterial({ color: 0x20262b, emissive: 0x14202a }));
     screen.position.set(0, 1.06, -0.28); g.add(screen);
-    var chair = new T.Mesh(new T.BoxGeometry(0.6, 0.5, 0.6), new T.MeshLambertMaterial({ color: 0x2b2b30 }));
+    var chair = new T.Mesh(new T.BoxGeometry(0.6, 0.5, 0.6), new T.MeshLambertMaterial({ color: 0x4a4a52 }));
     chair.position.set(0, 0.25, 0.95); g.add(chair);
     g.position.set(x, 0, z);
     if (rot) g.rotation.y = rot;
@@ -587,11 +590,11 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
 
   function zoneFloor(d, cx, cz) {
     var g = new T.Group();
-    var rug = new T.Mesh(new T.PlaneGeometry(ZW - 0.6, ZD - 0.6), new T.MeshLambertMaterial({ color: new T.Color(d.color).multiplyScalar(0.42), transparent: true, opacity: 0.5 }));
+    var rug = new T.Mesh(new T.PlaneGeometry(ZW - 0.6, ZD - 0.6), new T.MeshLambertMaterial({ color: new T.Color(d.color).multiplyScalar(0.85), transparent: true, opacity: 0.55 }));
     rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02;
     rug.userData.pick = { type: 'dept', id: d.id };
     g.add(rug);
-    var mat = new T.MeshLambertMaterial({ color: 0x2a231b });
+    var mat = new T.MeshLambertMaterial({ color: 0x4b3c2c });
     var back = new T.Mesh(new T.BoxGeometry(ZW, 1.7, 0.16), mat);
     back.position.set(0, 0.85, -ZD / 2); g.add(back);
     var side = new T.Mesh(new T.BoxGeometry(0.16, 1.7, ZD), mat);
@@ -605,9 +608,9 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
 
   function reception(x, z) {
     var g = new T.Group();
-    var counter = new T.Mesh(new T.BoxGeometry(5.2, 1.05, 1.0), new T.MeshLambertMaterial({ color: 0x5a4128 }));
+    var counter = new T.Mesh(new T.BoxGeometry(5.2, 1.05, 1.0), new T.MeshLambertMaterial({ color: 0x7d5c39 }));
     counter.position.set(0, 0.52, 0); g.add(counter);
-    var topM = new T.Mesh(new T.BoxGeometry(5.4, 0.1, 1.2), new T.MeshLambertMaterial({ color: 0x8a6238 }));
+    var topM = new T.Mesh(new T.BoxGeometry(5.4, 0.1, 1.2), new T.MeshLambertMaterial({ color: 0xb08a55 }));
     topM.position.set(0, 1.08, 0); g.add(topM);
     for (var i = 0; i < 4; i++) {
       var b = new T.Mesh(new T.CylinderGeometry(0.11, 0.13, 0.5, 10), new T.MeshLambertMaterial({ color: [0x7fb08c, 0xd9a34a, 0x9a5b3d, 0xc9a0a0][i] }));
@@ -651,7 +654,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     var c = makeCanvas(768, 288);
     boardCtx = c.getContext('2d');
     var tex = new T.CanvasTexture(c);
-    var m = new T.Mesh(new T.BoxGeometry(8.4, 3.15, 0.18), new T.MeshLambertMaterial({ map: tex }));
+    var m = new T.Mesh(new T.BoxGeometry(8.4, 3.15, 0.18), new T.MeshBasicMaterial({ map: tex }));
     m.position.set(x, y, z);
     m.userData.pick = { type: 'board' };
     boardMesh = m;
@@ -696,7 +699,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     pickables.push(floor);
 
     // walls
-    var wallMat = new T.MeshLambertMaterial({ color: 0x241d17 });
+    var wallMat = new T.MeshLambertMaterial({ color: 0x453729 });
     var backWall = new T.Mesh(new T.BoxGeometry(34, 3.4, 0.3), wallMat);
     backWall.position.set(0, 1.7, -12); scene.add(backWall);
     var leftWall = new T.Mesh(new T.BoxGeometry(0.3, 2.6, 24), wallMat);
@@ -864,8 +867,9 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
       scene = new T.Scene();
       camera = new T.PerspectiveCamera(45, 1, 0.1, 400);
       raycaster = new T.Raycaster();
-      scene.add(new T.HemisphereLight(0xffe9cc, 0x241a12, 1.05));
-      var dir = new T.DirectionalLight(0xffd8a8, 0.85); dir.position.set(10, 18, 8); scene.add(dir);
+      scene.add(new T.AmbientLight(0xffffff, 0.35));
+      scene.add(new T.HemisphereLight(0xfff1dd, 0x4a3a28, 1.35));
+      var dir = new T.DirectionalLight(0xffe3bd, 1.15); dir.position.set(10, 18, 8); scene.add(dir);
       var dir2 = new T.DirectionalLight(0x88aaff, 0.25); dir2.position.set(-12, 10, -10); scene.add(dir2);
       bindEvents(); resize(); animate();
       return true;
