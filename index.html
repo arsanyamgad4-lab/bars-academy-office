@@ -688,8 +688,16 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     if (boardMesh) boardMesh.material.map.needsUpdate = true;
   }
 
+  function addLights() {
+    scene.add(new T.AmbientLight(0xffffff, 0.42));
+    scene.add(new T.HemisphereLight(0xfff1dd, 0x4a3a28, 1.3));
+    var dir = new T.DirectionalLight(0xffe3bd, 1.1); dir.position.set(10, 18, 8); scene.add(dir);
+    var dir2 = new T.DirectionalLight(0x9fb4ff, 0.3); dir2.position.set(-12, 10, -10); scene.add(dir2);
+  }
+
   function build() {
     while (scene.children.length) scene.remove(scene.children[0]);
+    addLights();
     pickables = [];
 
     var floor = new T.Mesh(new T.PlaneGeometry(34, 24), new T.MeshLambertMaterial({ map: floorTexture() }));
@@ -867,10 +875,6 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
       scene = new T.Scene();
       camera = new T.PerspectiveCamera(45, 1, 0.1, 400);
       raycaster = new T.Raycaster();
-      scene.add(new T.AmbientLight(0xffffff, 0.35));
-      scene.add(new T.HemisphereLight(0xfff1dd, 0x4a3a28, 1.35));
-      var dir = new T.DirectionalLight(0xffe3bd, 1.15); dir.position.set(10, 18, 8); scene.add(dir);
-      var dir2 = new T.DirectionalLight(0x88aaff, 0.25); dir2.position.set(-12, 10, -10); scene.add(dir2);
       bindEvents(); resize(); animate();
       return true;
     },
