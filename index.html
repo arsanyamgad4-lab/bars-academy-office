@@ -1273,7 +1273,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
   function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
   function modal(html, wide) {
     var r = document.getElementById('modalRoot');
-    r.innerHTML = '<div class="scrim" data-act="closeModal"><div class="modal" style="width:min(' + (wide ? 760 : 620) + 'px,100%)" onclick="event.stopPropagation()">' + html + '</div></div>';
+    r.innerHTML = '<div class="scrim" data-act="closeModal"><div class="modal" style="width:min(' + (wide ? 760 : 620) + 'px,100%)">' + html + '</div></div>';
   }
   function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
 
