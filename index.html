@@ -463,6 +463,442 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
   }
 })();
 
+/* ===== scene3d.js — مكتب ثلاثي الأبعاد خفيف (three.js) ===== */
+(function () {
+  'use strict';
+  var T = window.THREE;
+  if (!T) { window.Scene3D = { init: function () { return false; } }; return; }
+
+  var SLOTS = {
+    1: { x: -11, z: -6 }, 2: { x: 0, z: -6 }, 3: { x: 11, z: -6 },
+    4: { x: -11, z: 4 }, 5: { x: 11, z: 4 }
+  };
+  var ZW = 9, ZD = 7;
+  var AVAIL_COLOR = { available: 0x6fbf8a, busy: 0xd9a34a, out: 0x6b6b6b };
+
+  var renderer, scene, camera, raycaster, pointer, pickables = [], peopleGroup, deptGroup, boardMesh, boardCtx;
+  var host = null, onPick = null, state = null;
+  var posMap = {};
+  var orbit = { az: Math.PI * 0.5, pol: 0.95, dist: 34, target: new T.Vector3(0, 0, 0) };
+  var want = { az: Math.PI * 0.5, pol: 0.95, dist: 34, target: new T.Vector3(0, 0, 0) };
+  var selRing, selDeptRing, dragging = false, moved = 0, lastX = 0, lastY = 0, pinch = 0;
+
+  function makeCanvas(w, h) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+  }
+
+  function floorTexture() {
+    var c = makeCanvas(512, 512), x = c.getContext('2d');
+    x.fillStyle = '#3a2d22'; x.fillRect(0, 0, 512, 512);
+    for (var i = 0; i < 8; i++) {
+      x.fillStyle = i % 2 ? '#3f3225' : '#372a20';
+      x.fillRect(0, i * 64, 512, 62);
+      x.strokeStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.moveTo(0, i * 64 + 63); x.lineTo(512, i * 64 + 63); x.stroke();
+      for (var j = 0; j < 3; j++) {
+        x.strokeStyle = 'rgba(0,0,0,.18)'; x.beginPath();
+        var px = ((i * 137 + j * 211) % 480) + 20; x.moveTo(px, i * 64); x.lineTo(px, i * 64 + 62); x.stroke();
+      }
+    }
+    var t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(7, 5);
+    return t;
+  }
+
+  function labelSprite(text, color, w, h, fontSize) {
+    var c = makeCanvas(512, 128), x = c.getContext('2d');
+    x.clearRect(0, 0, 512, 128);
+    x.font = 'bold ' + (fontSize || 56) + 'px "Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+    x.fillStyle = 'rgba(16,13,10,.82)';
+    var tw = x.measureText(text).width + 44;
+    roundRect(x, 256 - tw / 2, 20, tw, 88, 24); x.fill();
+    x.fillStyle = color || '#f3ece2';
+    x.fillText(text, 256, 66);
+    var t = new T.CanvasTexture(c);
+    t.anisotropy = 4;
+    var m = new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
+    var s = new T.Sprite(m);
+    s.scale.set(w || 4.2, h || 1.05, 1);
+    return s;
+  }
+
+  function roundRect(x, l, t, w, h, r) {
+    x.beginPath();
+    x.moveTo(l + r, t); x.lineTo(l + w - r, t); x.quadraticCurveTo(l + w, t, l + w, t + r);
+    x.lineTo(l + w, t + h - r); x.quadraticCurveTo(l + w, t + h, l + w - r, t + h);
+    x.lineTo(l + r, t + h); x.quadraticCurveTo(l, t + h, l, t + h - r);
+    x.lineTo(l, t + r); x.quadraticCurveTo(l, t, l + r, t); x.closePath();
+  }
+
+  function avatarSprite(p) {
+    var c = makeCanvas(256, 320), x = c.getContext('2d');
+    var cx = 128, cy = 108, r = 78;
+    // shadow
+    x.fillStyle = 'rgba(0,0,0,.35)';
+    x.beginPath(); x.ellipse(cx, cy + r + 42, r * 0.9, 16, 0, 0, Math.PI * 2); x.fill();
+    // body
+    x.fillStyle = '#241f19';
+    x.beginPath(); x.ellipse(cx, cy + r + 26, r * 0.95, r * 0.62, 0, Math.PI, 0); x.fill();
+    // ring by availability
+    x.strokeStyle = '#' + AVAIL_COLOR[p.availability].toString(16).padStart(6, '0');
+    x.lineWidth = 9;
+    x.beginPath(); x.arc(cx, cy, r + 6, 0, Math.PI * 2); x.stroke();
+    // head
+    x.fillStyle = p.color || '#d9a34a';
+    x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+    // initial
+    var ch = (p.name || '?').trim().charAt(0);
+    x.fillStyle = '#1a1410';
+    x.font = 'bold 92px "Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+    x.fillText(ch, cx, cy + 4);
+    // name plate
+    x.fillStyle = 'rgba(16,13,10,.86)';
+    roundRect(x, 18, 236, 220, 60, 18); x.fill();
+    x.strokeStyle = 'rgba(217,163,74,.55)'; x.lineWidth = 2; roundRect(x, 18, 236, 220, 60, 18); x.stroke();
+    x.fillStyle = '#f3ece2';
+    var nm = p.name || '';
+    if (nm.length > 16) nm = nm.slice(0, 15) + '…';
+    x.font = 'bold 30px "Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif';
+    x.fillText(nm, 128, 268);
+    var t = new T.CanvasTexture(c);
+    t.anisotropy = 4;
+    var m = new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
+    var s = new T.Sprite(m);
+    s.scale.set(1.55, 1.94, 1);
+    return s;
+  }
+
+  function desk(x, z, rot) {
+    var g = new T.Group();
+    var top = new T.Mesh(new T.BoxGeometry(2.2, 0.1, 1.1), new T.MeshLambertMaterial({ color: 0x6b4f33 }));
+    top.position.y = 0.74; g.add(top);
+    var base = new T.Mesh(new T.BoxGeometry(0.18, 0.72, 0.9), new T.MeshLambertMaterial({ color: 0x4a3826 }));
+    base.position.set(-0.8, 0.36, 0); g.add(base);
+    var base2 = base.clone(); base2.position.x = 0.8; g.add(base2);
+    var screen = new T.Mesh(new T.BoxGeometry(0.85, 0.55, 0.05), new T.MeshLambertMaterial({ color: 0x20262b, emissive: 0x14202a }));
+    screen.position.set(0, 1.06, -0.28); g.add(screen);
+    var chair = new T.Mesh(new T.BoxGeometry(0.6, 0.5, 0.6), new T.MeshLambertMaterial({ color: 0x2b2b30 }));
+    chair.position.set(0, 0.25, 0.95); g.add(chair);
+    g.position.set(x, 0, z);
+    if (rot) g.rotation.y = rot;
+    return g;
+  }
+
+  function zoneFloor(d, cx, cz) {
+    var g = new T.Group();
+    var rug = new T.Mesh(new T.PlaneGeometry(ZW - 0.6, ZD - 0.6), new T.MeshLambertMaterial({ color: new T.Color(d.color).multiplyScalar(0.42), transparent: true, opacity: 0.5 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.y = 0.02;
+    rug.userData.pick = { type: 'dept', id: d.id };
+    g.add(rug);
+    var mat = new T.MeshLambertMaterial({ color: 0x2a231b });
+    var back = new T.Mesh(new T.BoxGeometry(ZW, 1.7, 0.16), mat);
+    back.position.set(0, 0.85, -ZD / 2); g.add(back);
+    var side = new T.Mesh(new T.BoxGeometry(0.16, 1.7, ZD), mat);
+    side.position.set(-ZW / 2, 0.85, 0); g.add(side);
+    var side2 = side.clone(); side2.position.x = ZW / 2; g.add(side2);
+    var lab = labelSprite(d.name, d.color, 4.4, 1.1, 52);
+    lab.position.set(0, 2.5, -ZD / 2 + 0.3); g.add(lab);
+    g.position.set(cx, 0, cz);
+    return g;
+  }
+
+  function reception(x, z) {
+    var g = new T.Group();
+    var counter = new T.Mesh(new T.BoxGeometry(5.2, 1.05, 1.0), new T.MeshLambertMaterial({ color: 0x5a4128 }));
+    counter.position.set(0, 0.52, 0); g.add(counter);
+    var topM = new T.Mesh(new T.BoxGeometry(5.4, 0.1, 1.2), new T.MeshLambertMaterial({ color: 0x8a6238 }));
+    topM.position.set(0, 1.08, 0); g.add(topM);
+    for (var i = 0; i < 4; i++) {
+      var b = new T.Mesh(new T.CylinderGeometry(0.11, 0.13, 0.5, 10), new T.MeshLambertMaterial({ color: [0x7fb08c, 0xd9a34a, 0x9a5b3d, 0xc9a0a0][i] }));
+      b.position.set(-1.6 + i * 0.55, 1.38, 0); g.add(b);
+    }
+    var lab = labelSprite('استقبال', '#e8d9bd', 3.2, 0.85, 52);
+    lab.position.set(0, 2.3, 0); g.add(lab);
+    g.position.set(x, 0, z);
+    g.userData.pick = { type: 'reception' };
+    return g;
+  }
+
+  function meetingRoom(x, z) {
+    var g = new T.Group();
+    var glass = new T.MeshLambertMaterial({ color: 0x6fa0b0, transparent: true, opacity: 0.16 });
+    var w = 7, dd = 5;
+    [[-w / 2, 0, 0.1, dd], [w / 2, 0, 0.1, dd], [0, -dd / 2, w, 0.1]].forEach(function (a) {
+      var m = new T.Mesh(new T.BoxGeometry(a[2], 1.9, a[3]), glass);
+      m.position.set(a[0], 0.95, a[1]); g.add(m);
+    });
+    var table = new T.Mesh(new T.BoxGeometry(3.6, 0.12, 1.6), new T.MeshLambertMaterial({ color: 0x6b4f33 }));
+    table.position.set(0, 0.76, 0); g.add(table);
+    var leg = new T.Mesh(new T.BoxGeometry(0.3, 0.74, 0.3), new T.MeshLambertMaterial({ color: 0x4a3826 }));
+    leg.position.set(0, 0.37, 0); g.add(leg);
+    for (var i = 0; i < 3; i++) {
+      [-1.2, 0, 1.2].forEach(function (px, k) {
+        var c1 = new T.Mesh(new T.BoxGeometry(0.5, 0.45, 0.5), new T.MeshLambertMaterial({ color: 0x2b2b30 }));
+        c1.position.set(px, 0.22, 1.15); g.add(c1);
+        var c2 = c1.clone(); c2.position.z = -1.15; g.add(c2);
+      });
+      break;
+    }
+    var lab = labelSprite('غرفة اجتماعات', '#cfe3ea', 3.6, 0.85, 46);
+    lab.position.set(0, 2.35, 0); g.add(lab);
+    g.position.set(x, 0, z);
+    g.userData.pick = { type: 'meeting' };
+    return g;
+  }
+
+  function taskBoard(x, y, z) {
+    var c = makeCanvas(768, 288);
+    boardCtx = c.getContext('2d');
+    var tex = new T.CanvasTexture(c);
+    var m = new T.Mesh(new T.BoxGeometry(8.4, 3.15, 0.18), new T.MeshLambertMaterial({ map: tex }));
+    m.position.set(x, y, z);
+    m.userData.pick = { type: 'board' };
+    boardMesh = m;
+    drawBoard();
+    return m;
+  }
+
+  function drawBoard() {
+    if (!boardCtx || !state) return;
+    var c = boardCtx.canvas, x = boardCtx;
+    x.fillStyle = '#1a1511'; x.fillRect(0, 0, c.width, c.height);
+    x.strokeStyle = 'rgba(217,163,74,.7)'; x.lineWidth = 6; x.strokeRect(3, 3, c.width - 6, c.height - 6);
+    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#f3ece2';
+    x.font = 'bold 44px "Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif';
+    x.fillText('لوحة المهام', c.width / 2, 46);
+    var counts = { new: 0, doing: 0, review: 0, done: 0 };
+    state.tasks.forEach(function (t) { counts[t.status] = (counts[t.status] || 0) + 1; });
+    var labels = [['جديدة', counts.new, '#cfd6e6'], ['قيد التنفيذ', counts.doing, '#e5c88c'], ['مراجعة', counts.review, '#b6c4ee'], ['مكتملة', counts.done, '#a6e0bb']];
+    labels.forEach(function (l, i) {
+      var cx = c.width - (110 + i * 180);
+      x.fillStyle = 'rgba(255,255,255,.05)';
+      roundRect(x, cx - 78, 96, 156, 150, 16); x.fill();
+      x.fillStyle = l[2];
+      x.font = 'bold 60px "Segoe UI",Tahoma,sans-serif';
+      x.fillText(String(l[1]), cx, 160);
+      x.fillStyle = '#a99c8b';
+      x.font = '28px "Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif';
+      x.fillText(l[0], cx, 216);
+    });
+    if (boardMesh) boardMesh.material.map.needsUpdate = true;
+  }
+
+  function build() {
+    while (scene.children.length) scene.remove(scene.children[0]);
+    pickables = [];
+
+    var floor = new T.Mesh(new T.PlaneGeometry(34, 24), new T.MeshLambertMaterial({ map: floorTexture() }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.userData.pick = { type: 'floor' };
+    scene.add(floor);
+    pickables.push(floor);
+
+    // walls
+    var wallMat = new T.MeshLambertMaterial({ color: 0x241d17 });
+    var backWall = new T.Mesh(new T.BoxGeometry(34, 3.4, 0.3), wallMat);
+    backWall.position.set(0, 1.7, -12); scene.add(backWall);
+    var leftWall = new T.Mesh(new T.BoxGeometry(0.3, 2.6, 24), wallMat);
+    leftWall.position.set(-17, 1.3, 0); scene.add(leftWall);
+    var rightWall = leftWall.clone(); rightWall.position.x = 17; scene.add(rightWall);
+
+    scene.add(taskBoard(0, 1.85, -11.6));
+    pickables.push(boardMesh);
+
+    deptGroup = new T.Group(); scene.add(deptGroup);
+    state.departments.forEach(function (d) {
+      var s = SLOTS[d.slot] || SLOTS[1];
+      var z = zoneFloor(d, s.x, s.z);
+      deptGroup.add(z);
+      z.traverse(function (o) { if (o.userData && o.userData.pick) pickables.push(o); });
+      deptGroup.add(desk(s.x - 2.1, s.z - 1.4));
+      deptGroup.add(desk(s.x + 2.1, s.z - 1.4));
+    });
+
+    var rec = reception(0, 8.2); scene.add(rec);
+    rec.traverse(function (o) { if (o.userData && o.userData.pick) pickables.push(o); });
+    var meet = meetingRoom(0, 0.6); scene.add(meet);
+    meet.traverse(function (o) { if (o.userData && o.userData.pick) pickables.push(o); });
+
+    // plant
+    var pot = new T.Mesh(new T.CylinderGeometry(0.35, 0.28, 0.5, 12), new T.MeshLambertMaterial({ color: 0x4a3826 }));
+    pot.position.set(-15, 0.25, 10); scene.add(pot);
+    var leaf = new T.Mesh(new T.SphereGeometry(0.6, 10, 8), new T.MeshLambertMaterial({ color: 0x3f6b47 }));
+    leaf.position.set(-15, 0.95, 10); leaf.scale.y = 1.3; scene.add(leaf);
+
+    selRing = new T.Mesh(new T.RingGeometry(0.55, 0.72, 28), new T.MeshBasicMaterial({ color: 0xd9a34a, side: T.DoubleSide, transparent: true, opacity: 0.9 }));
+    selRing.rotation.x = -Math.PI / 2; selRing.position.y = 0.04; selRing.visible = false; scene.add(selRing);
+
+    peopleGroup = new T.Group(); scene.add(peopleGroup);
+    syncPeople();
+  }
+
+  function syncPeople() {
+    if (!peopleGroup) return;
+    while (peopleGroup.children.length) peopleGroup.remove(peopleGroup.children[0]);
+    var perDept = {};
+    posMap = {};
+    state.people.forEach(function (p) {
+      var slot = SLOTS[deptSlot(p.deptId)];
+      var x, z;
+      if (slot) {
+        perDept[p.deptId] = (perDept[p.deptId] || 0);
+        var idx = perDept[p.deptId]++;
+        var offs = [[-2.4, 1.5], [2.4, 1.5], [-2.4, -3.4], [2.4, -3.4], [0, 3.4]];
+        var o = offs[idx % offs.length];
+        x = slot.x + o[0]; z = slot.z + o[1];
+      } else {
+        x = 3.6; z = 8.4; // ركن الاستقبال: أي شخص بدون قسم (زي المساعد غير المتصل)
+      }
+      var sp = avatarSprite(p);
+      sp.position.set(x, 1.05, z);
+      sp.userData.pick = { type: 'person', id: p.id };
+      peopleGroup.add(sp);
+      pickables.push(sp);
+      posMap[p.id] = sp.position.clone();
+    });
+  }
+  function deptSlot(deptId) {
+    var d = null;
+    state.departments.forEach(function (x) { if (x.id === deptId) d = x; });
+    return d ? d.slot : null;
+  }
+
+  /* ---------- camera ---------- */
+  function applyCamera() {
+    var p = orbit.pol, r = orbit.dist;
+    camera.position.set(
+      orbit.target.x + Math.sin(p) * Math.cos(orbit.az) * r,
+      orbit.target.y + Math.cos(p) * r,
+      orbit.target.z + Math.sin(p) * Math.sin(orbit.az) * r
+    );
+    camera.lookAt(orbit.target);
+  }
+
+  function focusOn(x, z, dist) {
+    want.target.set(x, 0.6, z);
+    want.dist = dist || 17;
+    want.pol = 0.85;
+  }
+
+  function pointerPos(ev) {
+    var r = renderer.domElement.getBoundingClientRect();
+    return new T.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  }
+
+  function pick(ev) {
+    raycaster.setFromCamera(pointerPos(ev), camera);
+    var hits = raycaster.intersectObjects(pickables, true);
+    for (var i = 0; i < hits.length; i++) {
+      var o = hits[i].object;
+      while (o && !(o.userData && o.userData.pick)) o = o.parent;
+      if (o && o.userData.pick) return o.userData.pick;
+    }
+    return null;
+  }
+
+  function bindEvents() {
+    var el = renderer.domElement;
+    el.addEventListener('pointerdown', function (e) { dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      want.az -= dx * 0.006;
+      want.pol = Math.max(0.25, Math.min(1.35, want.pol - dy * 0.005));
+    });
+    el.addEventListener('pointerup', function (e) {
+      dragging = false;
+      if (moved < 6 && onPick) onPick(pick(e));
+    });
+    el.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      want.dist = Math.max(12, Math.min(48, want.dist + (e.deltaY > 0 ? 2.2 : -2.2)));
+    }, { passive: false });
+    el.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) {
+        pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (e.touches.length === 2 && pinch) {
+        var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        want.dist = Math.max(12, Math.min(48, want.dist - (d - pinch) * 0.06));
+        pinch = d;
+      }
+    }, { passive: true });
+    window.addEventListener('resize', resize);
+  }
+
+  function resize() {
+    if (!renderer || !host) return;
+    var w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  var raf = null;
+  function animate() {
+    raf = requestAnimationFrame(animate);
+    orbit.az += (want.az - orbit.az) * 0.12;
+    orbit.pol += (want.pol - orbit.pol) * 0.12;
+    orbit.dist += (want.dist - orbit.dist) * 0.12;
+    orbit.target.lerp(want.target, 0.12);
+    applyCamera();
+    if (selRing && selRing.visible) selRing.rotation.z += 0.01;
+    renderer.render(scene, camera);
+  }
+
+  window.Scene3D = {
+    init: function (el, opts) {
+      host = el; onPick = opts && opts.onPick;
+      try {
+        renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
+      } catch (e) { return false; }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor(0x0f0c0a, 1);
+      el.appendChild(renderer.domElement);
+      scene = new T.Scene();
+      camera = new T.PerspectiveCamera(45, 1, 0.1, 400);
+      raycaster = new T.Raycaster();
+      scene.add(new T.HemisphereLight(0xffe9cc, 0x241a12, 1.05));
+      var dir = new T.DirectionalLight(0xffd8a8, 0.85); dir.position.set(10, 18, 8); scene.add(dir);
+      var dir2 = new T.DirectionalLight(0x88aaff, 0.25); dir2.position.set(-12, 10, -10); scene.add(dir2);
+      bindEvents(); resize(); animate();
+      return true;
+    },
+    setState: function (st) { state = st; build(); drawBoard(); },
+    refresh: function () { if (!state) return; build(); drawBoard(); },
+    softRefresh: function () { if (!state) return; syncPeople(); drawBoard(); },
+    selectPerson: function (id) {
+      var p = null;
+      state.people.forEach(function (x) { if (x.id === id) p = x; });
+      var pos = p ? posMap[p.id] : null;
+      if (!pos) { if (selRing) selRing.visible = false; return; }
+      if (selRing) { selRing.position.set(pos.x, 0.04, pos.z); selRing.visible = true; }
+      focusOn(pos.x, pos.z, 15);
+    },
+    focusDept: function (id) {
+      var d = null;
+      state.departments.forEach(function (x) { if (x.id === id) d = x; });
+      if (!d) return;
+      var s = SLOTS[d.slot] || SLOTS[1];
+      focusOn(s.x, s.z, 16);
+    },
+    focusArea: function (kind) {
+      if (kind === 'reception') focusOn(0, 8.2, 16);
+      else if (kind === 'meeting') focusOn(0, 0.6, 15);
+      else if (kind === 'board') focusOn(0, -9.5, 15);
+      else if (kind === 'all') { want.target.set(0, 0, 0); want.dist = 34; want.pol = 0.95; }
+    },
+    slots: SLOTS,
+    resize: resize
+  };
+})();
+
 /* ===== app-ui.js — العرض ===== */
 (function () {
   'use strict';
