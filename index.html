@@ -243,7 +243,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     <!-- ===== 2D board ===== -->
     <section class="view hidden" id="view-board">
       <div id="boardRoot"></div>
-      <div id="todayDrawer2"></div>
+      <div id="todayDrawer2" class="today closed"></div>
     </section>
 
     <!-- ===== team ===== -->
@@ -1295,8 +1295,8 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
   };
   A.resetCam = function () { if (sceneReady) window.Scene3D.focusArea('all'); };
   A.toggle2d = function () { A.switchView(S().settings.view === 'office' ? 'board' : 'office'); };
-  A.openToday = function () { document.getElementById('todayDrawer').classList.remove('closed'); };
-  A.closeToday = function () { document.getElementById('todayDrawer').classList.add('closed'); };
+  A.openToday = function () { ['todayDrawer', 'todayDrawer2'].forEach(function (id) { var el = document.getElementById(id); if (el) el.classList.remove('closed'); }); };
+  A.closeToday = function () { ['todayDrawer', 'todayDrawer2'].forEach(function (id) { var el = document.getElementById(id); if (el) el.classList.add('closed'); }); };
   A.dismissBanner = function () { S().settings.banner = false; apply(false); };
   A.toggleLeads = function () { S().settings.showLeads = !S().settings.showLeads; apply(false); };
   A.openLeads = function () { A.switchView('leads'); };
