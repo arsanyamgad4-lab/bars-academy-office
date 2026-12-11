@@ -568,7 +568,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
     if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
     var m = new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
     var s = new T.Sprite(m);
-    s.scale.set(1.75, 2.19, 1);
+    s.scale.set(2.15, 2.69, 1);
     return s;
   }
 
@@ -763,7 +763,7 @@ html[dir="rtl"] .today.closed{transform:translateX(-110%)}
         x = 3.6; z = 8.4; // ركن الاستقبال: أي شخص بدون قسم (زي المساعد غير المتصل)
       }
       var sp = avatarSprite(p);
-      sp.position.set(x, 1.05, z);
+      sp.position.set(x, 1.3, z);
       sp.userData.pick = { type: 'person', id: p.id };
       peopleGroup.add(sp);
       pickables.push(sp);
