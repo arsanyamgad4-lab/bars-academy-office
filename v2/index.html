@@ -2274,7 +2274,7 @@ window.LESSON = {
       '<div class="badges" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
       '<span class="chip s2">' + (d.actor === 'agent' ? 'نفّذه: الوكيل المتصل' : 'نفّذه: ' + who) + '</span>' +
       '<span class="chip">' + O.fmtTime(d.at) + '</span><span class="chip">' + (t.deliverables.length) + ' مخرج</span></div>' +
-      '<pre id="delBox" style="white-space:pre-wrap;background:#191510;border:1px solid #3a3128;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.8;max-height:46vh;overflow:auto;font-family:inherit">' + O.esc(d.text) + '</pre>' +
+      '<pre id="delBox" dir="rtl" style="white-space:pre-wrap;text-align:right;background:#191510;border:1px solid #3a3128;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.8;max-height:46vh;overflow:auto;font-family:inherit">' + O.esc(d.text) + '</pre>' +
       '<div class="foot" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<button class="btn" data-act="approveTask" data-id="' + t.id + '">اعتماد</button>' +
       '<button class="btn ghost" data-act="returnTask" data-id="' + t.id + '">إرجاع بملاحظات</button>' +
