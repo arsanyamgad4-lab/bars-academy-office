@@ -699,7 +699,7 @@ window.LESSON = {
     4: { x: -11, z: 4 }, 5: { x: 11, z: 4 }
   };
   var ZW = 9, ZD = 7;
-  var AVAIL_COLOR = { available: 0x6fbf8a, busy: 0xd9a34a, out: 0x6b6b6b };
+  var AVAIL_COLOR = { available: 0x6fbf8a, busy: 0xd9a34a, out: 0x6b6b6b, offline: 0x6b6b6b };
 
   var renderer, scene, camera, raycaster, pointer, pickables = [], peopleGroup, deptGroup, boardMesh, boardCtx;
   var host = null, onPick = null, state = null;
@@ -1967,7 +1967,6 @@ window.LESSON = {
     UI.renderAll();
     if (s.settings.view === 'office') ensureScene();
   };
-  window.__officeInit();
 })();
 
 /* ===== app-ai.js — منصة العمل: بريفات التنفيذ، استلام المخرجات، المراجعة، حالة الأدوار ===== */
@@ -2257,6 +2256,16 @@ window.LESSON = {
 
   window.AI = AI;
   window.ACTIONS = A;
+})();
+
+/* ===== boot.js — تشغيل بعد تحميل كل الوحدات ===== */
+(function () {
+  try { window.__officeInit(); }
+  catch (e) {
+    try { console.error('boot error', e); } catch (_) { }
+    var el = document.getElementById('boardRoot');
+    if (el) el.innerHTML = '<div class="empty">حصل خطأ في التشغيل. حدّث الصفحة.</div>';
+  }
 })();
 </script>
 </body>
